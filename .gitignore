@@ -1,0 +1,57 @@
+# ---- Keil build output (rebuilt every time you press F7) ----
+
+# Objects/ = folder where Keil puts compiled results: one .o per .c file, the final .axf, and dependency files
+Objects/
+
+# Listings/ = folder where Keil puts human-readable reports: the .map and .lst files and build logs
+Listings/
+
+# .axf = ARM eXecutable Format: the finished linked program plus debug information; the debugger loads this file
+*.axf
+
+# .hex = Intel HEX: the finished program as text, used to flash a board with other programming tools
+*.hex
+
+# .map = linker map: shows which memory address each function and variable was placed at
+*.map
+
+# .lst = listing: the assembly instructions the compiler produced, with their addresses
+*.lst
+
+# .o = object file: one source file (.c) compiled but not yet linked into the final program
+*.o
+
+# .d = dependency file: lists the header files each .c file includes, so Keil knows what to rebuild
+*.d
+
+# .crf = cross-reference file: symbol index the compiler writes so the editor can jump to a definition
+*.crf
+
+# .dep = dependency file: Keil's list of which files each build output depends on
+*.dep
+
+# .lnp = linker parameter file: the object files and options Keil hands to the linker
+*.lnp
+
+# .htm = HTML reports and build logs Keil writes (this project has no real .htm files to keep)
+*.htm
+
+# build_log.htm = Keil's build log; already matched by *.htm above, kept so its purpose is written down
+*.build_log.htm
+
+# ---- Keil per-user window layout ----
+
+# .uvguix.<username> = uVision window positions and layout for one user; changes every time you open the project
+# (the .uvoptx file is NOT ignored on purpose: it holds the Watch window list and debug settings)
+*.uvguix.*
+
+# ---- Backups and debugger logs ----
+
+# .bak = backup copy an editor or Keil makes before saving over a file
+*.bak
+
+# JLinkLog.txt = log from a SEGGER J-Link debug probe (you use the on-board ST-Link, so this may never appear)
+JLinkLog.txt
+
+# EventRecorderStub.scvd = Event Recorder view description Keil generates for its event viewer window
+EventRecorderStub.scvd
