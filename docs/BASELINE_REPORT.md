@@ -1,6 +1,7 @@
 # Signal Smoother baseline report (before any optimization)
 
-Measured at commit ____ with optimization -O0. Source: docs/evidence/00-baseline-O0.png. us = microseconds.
+Measured at commit f6a232e with optimization -O0. 
+Source: docs/evidence/00-baseline-O0.png. us = microseconds.
 
 ## 1. Budget table
 | Part | Generate | Filter | Level |
