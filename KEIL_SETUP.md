@@ -69,7 +69,7 @@ of a crystal: change that line to **`RCC_HSE_BYPASS`**, rebuild, reflash.
 4. Baseline you should see: `frames` and `misses` climbing together (it
    misses every deadline), `us_total` well above `g_deadline_us` (10,000),
    `us_filter` dominating the other stages, and `level` near 0.57.
-   To calculate CPU Usage divide g_sm.us_total / g_deadline.us
+   To calculate CPU Usage divide g_sm.us_total / g_deadline_us
 
 ## Notes
 

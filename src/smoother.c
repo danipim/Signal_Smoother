@@ -15,6 +15,9 @@
 #include <string.h>
 
 #define PI 3.14159265358979323846
+#define SM_WINDOW_FRAMES 1000U/*number of frames counted in the min/max/mean/histogram window*/
+#define SM_HISTOGRAM_BINS 64U/*number of histogram bins (the last bin also catches every longer frame)*/
+#define SM_HISTOGRAM_BIN_US 2500U/*width of one bin in microseconds; change it so g_histogram[63] stays 0*/
 
 /* Working buffers. */
 static double in_buf[SM_BLOCK];
@@ -25,6 +28,12 @@ static uint32_t sample_index;       /* running sample position for the tone */
 
 volatile SmootherStats g_sm;
 uint32_t g_deadline_us;
+volatile float g_level_frame100;/*output check: level of frame 100, compare across steps*/
+volatile uint32_t g_window_frames;/*frames counted in the window so far (stops at 1000)*/
+volatile uint32_t g_window_us_min;/*shortest frame time in the window, microseconds*/
+volatile uint32_t g_window_us_max;/*longest frame time in the window, microseconds*/
+volatile uint64_t g_window_us_sum;/*sum of all frame times in the window; mean = sum / frames*/
+volatile uint32_t g_histogram[SM_HISTOGRAM_BINS];/*how many window frames fell into each bin*/
 
 /* ------------------------------------------------------------------ */
 /* Stage helpers                                                       */
@@ -110,6 +119,11 @@ void Smoother_Init(void)
     sample_index = 0;
     srand(1);
     g_deadline_us = SM_PERIOD_MS * 1000U;   /* 10 ms -> 10000 us */
+	  g_window_frames = 0U;/*window is empty*/
+    g_window_us_min = 0xFFFFFFFFU;/*start at the largest value so the first frame becomes the minimum*/
+    g_window_us_max = 0U;/*start at zero so the first frame becomes the maximum*/
+    g_window_us_sum = 0U;/*no frame times added yet*/
+    memset((void *)g_histogram, 0, sizeof(g_histogram));/*every bin starts at zero*/
 }
 
 void Smoother_RunFrame(void)
@@ -139,6 +153,25 @@ void Smoother_RunFrame(void)
         g_sm.us_worst = g_sm.us_total;
     }
     g_sm.frames++;
+		if (g_sm.frames == 100U) {/*output check: is this frame 100?*/
+        g_level_frame100 = g_sm.level;/*save its level for before/after comparison*/
+    }
+    if (g_window_frames < SM_WINDOW_FRAMES) {/*still inside the first 1000 frames?*/
+        uint32_t frame_us = g_sm.us_total;/*this frame's time in microseconds*/
+        uint32_t bin = frame_us / SM_HISTOGRAM_BIN_US;/*which histogram bin this frame time belongs to*/
+        if (bin >= SM_HISTOGRAM_BINS) {/*longer than the last bin starts?*/
+            bin = SM_HISTOGRAM_BINS - 1U;/*count it in the last (overflow) bin*/
+        }
+        g_histogram[bin]++;/*one more frame in that bin*/
+        if (frame_us < g_window_us_min) {/*shortest so far?*/
+            g_window_us_min = frame_us;/*remember it*/
+        }
+        if (frame_us > g_window_us_max) {/*longest so far?*/
+            g_window_us_max = frame_us;/*remember it*/
+        }
+        g_window_us_sum += frame_us;/*add to the running total for the mean*/
+        g_window_frames++;/*one more frame counted*/
+    }
     if (g_sm.us_total > g_deadline_us) {
         g_sm.misses++;
     }
