@@ -17,6 +17,7 @@
 
 #undef PI/*NEW: arm_math.h also defines PI as a float; remove it so this file keeps its own double-precision PI*/
 #define PI 3.14159265358979323846
+#define SM_TONE_TABLE_LEN 80U/*NEW: 80 samples = exactly 3 cycles of 300 Hz at 8000 Hz*/
 #define SM_WINDOW_FRAMES 1000U/*number of frames counted in the min/max/mean/histogram window*/
 #define SM_HISTOGRAM_BINS 64U/*number of histogram bins (the last bin also catches every longer frame)*/
 #define SM_HISTOGRAM_BIN_US 2500U/*width of one bin in microseconds; change it so g_histogram[63] stays 0*/
@@ -27,7 +28,8 @@ static float out_buf[SM_BLOCK];/*CHANGED: double -> float*/
 static float coeffs[SM_TAPS];/*CHANGED: double -> float*/
 static arm_fir_instance_f32 fir_instance;/*NEW: library object that holds the filter's settings*/
 static float fir_state[SM_TAPS + SM_BLOCK - 1U];/*NEW: library workspace: previous samples plus the current block*/
-static uint32_t sample_index;       /* running sample position for the tone */
+static float tone_table[SM_TONE_TABLE_LEN];/*NEW: 0.8*sin() for one 80-sample period of the tone*/
+static uint32_t tone_phase;/*NEW: phase accumulator: index of the next table entry (0..79)*/
 
 volatile SmootherStats g_sm;
 volatile uint32_t g_deadline_us;/*CHANGED: volatile so -O2 keeps it a real 4-byte variable the Watch window can read*/
@@ -63,17 +65,29 @@ static void design_lowpass(void)
     }
 }
 
+/*build_tone_table*/
+/*Computes the 80 tone samples once at start-up so gen_signal() never calls sin()*/
+static void build_tone_table(void)
+{
+    uint32_t n;/*NEW: table index*/
+    for (n = 0; n < SM_TONE_TABLE_LEN; n++) {/*NEW: one entry per sample in the 80-sample period*/
+        double t = (double)n / (double)SM_FS_HZ;/*NEW: time of sample n in seconds*/
+        tone_table[n] = (float)(0.8 * sin(2.0 * PI * SM_TONE_HZ * t));/*NEW: same tone formula, computed in double, stored as float*/
+    }/*NEW: end for*/
+}
 /* Fill in_buf[] with a clean tone plus uniform noise. */
 static void gen_signal(void)
 {
     uint32_t i;
     for (i = 0; i < SM_BLOCK; i++) {
-        double t     = (double)(sample_index + i) / (double)SM_FS_HZ;
-        double tone  = 0.8 * sin(2.0 * PI * SM_TONE_HZ * t);
-				float noise = ((float)rand() / (float)RAND_MAX - 0.5f) * 0.5f;/*CHANGED: same noise formula in float*/
-        in_buf[i] = (float)tone + noise;/*CHANGED: tone stays double (its time grows without limit), stored as float*/
+        float tone = tone_table[tone_phase];/*CHANGED: table lookup instead of sin()*/
+        float noise = ((float)rand() / (float)RAND_MAX - 0.5f) * 0.5f;/*CHANGED: same noise formula in float*/
+        in_buf[i] = tone + noise;/*CHANGED: tone from the table plus noise*/
+        tone_phase++;/*NEW: step the phase accumulator to the next table entry*/
+        if (tone_phase >= SM_TONE_TABLE_LEN) {/*NEW: past the last table entry?*/
+            tone_phase = 0U;/*NEW: wrap back to the start of the period*/
+        }/*NEW: end if*/
     }
-    sample_index += SM_BLOCK;
 }
 
 /* Convolve in_buf[] with coeffs[] into out_buf[], carrying history across
@@ -101,9 +115,10 @@ void Smoother_Init(void)
 {
     memset((void *)&g_sm, 0, sizeof(g_sm));
     memset(fir_state, 0, sizeof(fir_state));/*CHANGED: library workspace starts at zero*/
-    sample_index = 0;
+    tone_phase = 0U;/*CHANGED: tone starts at table entry 0*/
     srand(1);
 	  design_lowpass();/*CHANGED: FIR coeffs. built once here, not every frame*/
+	  build_tone_table();/*NEW: tone table built once here*/
 	  arm_fir_init_f32(&fir_instance, (uint16_t)SM_TAPS, coeffs, fir_state, (uint32_t)SM_BLOCK);/*NEW: set up the library filter: 128 taps, these coefficients, this workspace, 512 samples per call*/
     g_deadline_us = SM_PERIOD_MS * 1000U;   /* 10 ms -> 10000 us */
 	  g_window_frames = 0U;/*window is empty*/

@@ -152,3 +152,26 @@ us = microseconds. Frame time min / max / mean are over the first 1000 frames.
 - Gain: 10254.20 us of mean frame time (44.26 %)
 - Cause: -O0 writes every variable back to memory after every line for the debugger; -O2 keeps values in registers and removes that extra work. The filter (my code plus the CMSIS-DSP source) dropped 79.68 % and level dropped 82.80 %. Generate only dropped 3.48 % because almost all of its time is inside sin() from the C math library, which was already optimized before it shipped.
 - Why it worked: -O0 is a debug setting that makes the code easy to step through but slow. -O2 tells the compiler to produce efficient code with the same results. g_level_frame100 didn't change at all, so the output is identical. Program size also dropped from 28,992 to 20,152 bytes of code.
+
+### Entry 5: Repeated work, sine table
+
+- Commit: ____
+- Suspect category: Repeated work
+- What I changed: gen_signal() now reads the tone from an 80-entry table built once in Smoother_Init() by build_tone_table(), stepped by a phase accumulator (tone_phase, 0 to 79), instead of calling sin() 512 times per frame. sample_index is gone.
+- Optimization level: -O2
+- Screenshot: docs/evidence/05-sine-table-O2.png
+
+| Measure | Before | After |
+|---------|--------|-------|
+| us_generate | 10917 | 137 |
+| us_filter | 2497 | 2497 |
+| us_level | 16 | 15 |
+| Frame time min / max / mean | 11721 / 13501 / 12912.72 | 2650 / 2651 / 2650.33 |
+| us_worst | 13502 | 2651 |
+| misses | 4796 of 4796 | 0 of 7757 |
+| CPU (Central Processing Unit) idle % | 0 | 0 (73.50 % of each frame is free, but the thread still busy-waits through it) |
+| g_level_frame100 (output check) | 0.571504951 | 0.571504951 |
+
+- Gain: 10262.39 us of mean frame time (79.48 %)
+- Cause: at 8000 samples per second, a 300 Hz tone repeats exactly every 80 samples (3 full cycles), so the 512 sin() calls per frame were recalculating the same 80 values over and over. Now sin() runs 80 times at start-up and never during a frame. us_generate dropped 98.75 %; filter and level didn't change.
+- Why it worked: the tone only has 80 different values, so I calculate them once and look them up. Looking up a number in a table is much faster than calculating sin(). g_level_frame100 matches the previous step exactly, so the output didn't change. This is the change that got every frame under the 10,000 us deadline: misses went from every frame to 0.
