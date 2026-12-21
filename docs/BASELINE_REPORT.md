@@ -17,7 +17,7 @@ Source: docs/evidence/00-baseline-O0.png. us = microseconds.
 | Generate | 12787 | 12.96 % | |
 | Filter | 85327 | 86.50 % | |
 | Level | 525 | 0.53 % | |
-| Whole frame | 98642 | 100 % | No: 98642 us > 10,000 us (10 ms) budget |
+| Whole frame | 98642 | 100 % | No: 98,642 us > 10,000 us (10 ms) budget |
 
 
 

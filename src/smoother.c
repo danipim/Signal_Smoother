@@ -20,7 +20,7 @@
 #define SM_TONE_TABLE_LEN 80U/*NEW: 80 samples = exactly 3 cycles of 300 Hz at 8000 Hz*/
 #define SM_WINDOW_FRAMES 1000U/*number of frames counted in the min/max/mean/histogram window*/
 #define SM_HISTOGRAM_BINS 64U/*number of histogram bins (the last bin also catches every longer frame)*/
-#define SM_HISTOGRAM_BIN_US 2500U/*width of one bin in microseconds; change it so g_histogram[63] stays 0*/
+#define SM_HISTOGRAM_BIN_US 50U/*CHANGED: 50 us bins for the final run (frames are about 2,651 us)*/
 
 /* Working buffers. */
 static float in_buf[SM_BLOCK];/*CHANGED: double -> float*/
