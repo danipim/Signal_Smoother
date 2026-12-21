@@ -132,7 +132,7 @@ us = microseconds. Frame time min / max / mean are over the first 1000 frames.
 
 ### Entry 4: Build settings, -O0 to -O2
 
-- Commit: ____
+- Commit: cf67254
 - Suspect category: Build settings
 - What I changed: set the compiler optimization level from -O0 to -O2 (C/C++ (AC6) tab). Also made g_deadline_us volatile in smoother.c and smoother.h: at -O2 the compiler shrank it to a 1-byte flag, so the Watch window showed 1 instead of 10000. The program still used 10000, so this fix only affects what the debugger can read.
 - Optimization level: -O2 (CMSIS-DSP Source variant rebuilt at -O2 too)
