@@ -118,6 +118,7 @@ void Smoother_Init(void)
     memset(history, 0, sizeof(history));
     sample_index = 0;
     srand(1);
+	  design_lowpass();/*CHANGED: FIR coeffs. built once here, not every frame*/
     g_deadline_us = SM_PERIOD_MS * 1000U;   /* 10 ms -> 10000 us */
 	  g_window_frames = 0U;/*window is empty*/
     g_window_us_min = 0xFFFFFFFFU;/*start at the largest value so the first frame becomes the minimum*/
@@ -138,7 +139,7 @@ void Smoother_RunFrame(void)
 
     /* Stage 2: filter */
     t = Micros_Now();
-    design_lowpass();
+    //design_lowpass(); Moved to Smoother_Init()
     fir_filter();
     g_sm.us_filter = Micros_Since(t);
 
