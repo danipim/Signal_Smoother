@@ -155,7 +155,7 @@ us = microseconds. Frame time min / max / mean are over the first 1000 frames.
 
 ### Entry 5: Repeated work, sine table
 
-- Commit: ____
+- Commit: fa84ac8
 - Suspect category: Repeated work
 - What I changed: gen_signal() now reads the tone from an 80-entry table built once in Smoother_Init() by build_tone_table(), stepped by a phase accumulator (tone_phase, 0 to 79), instead of calling sin() 512 times per frame. sample_index is gone.
 - Optimization level: -O2
