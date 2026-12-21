@@ -39,7 +39,7 @@ typedef struct {
 } SmootherStats;
 
 extern volatile SmootherStats g_sm;
-extern uint32_t g_deadline_us;   /* SM_PERIOD_MS expressed in microseconds */
+extern volatile uint32_t g_deadline_us;   /* SM_PERIOD_MS expressed in microseconds */
 
 void Smoother_Init(void);        /* set up tables, clear stats            */
 void Smoother_RunFrame(void);    /* generate -> filter -> level (timed)   */

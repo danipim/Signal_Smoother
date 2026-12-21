@@ -30,7 +30,7 @@ static float fir_state[SM_TAPS + SM_BLOCK - 1U];/*NEW: library workspace: previo
 static uint32_t sample_index;       /* running sample position for the tone */
 
 volatile SmootherStats g_sm;
-uint32_t g_deadline_us;
+volatile uint32_t g_deadline_us;/*CHANGED: volatile so -O2 keeps it a real 4-byte variable the Watch window can read*/
 volatile float g_level_frame100;/*output check: level of frame 100, compare across steps*/
 volatile uint32_t g_window_frames;/*frames counted in the window so far (stops at 1000)*/
 volatile uint32_t g_window_us_min;/*shortest frame time in the window, microseconds*/

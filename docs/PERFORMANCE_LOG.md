@@ -129,3 +129,26 @@ us = microseconds. Frame time min / max / mean are over the first 1000 frames.
 - Gain: 7616.48 us of mean frame time (24.74 %)
 - Cause: the filter stage now uses Arm's tuned library routine instead of filter loop. us_filter dropped 38.72 %; generate and level didn't change.
 - Why it worked: the library's filter is written for Cortex-M chips. It works on several samples per pass and doesn't check an if statement inside the loop like my version did, so it does the same math with less overhead. The output only changed in the 7th decimal place, because the library adds the products in a different order and float rounding depends on the order.
+
+### Entry 4: Build settings, -O0 to -O2
+
+- Commit: ____
+- Suspect category: Build settings
+- What I changed: set the compiler optimization level from -O0 to -O2 (C/C++ (AC6) tab). Also made g_deadline_us volatile in smoother.c and smoother.h: at -O2 the compiler shrank it to a 1-byte flag, so the Watch window showed 1 instead of 10000. The program still used 10000, so this fix only affects what the debugger can read.
+- Optimization level: -O2 (CMSIS-DSP Source variant rebuilt at -O2 too)
+- Screenshot: docs/evidence/04-O2.png
+
+| Measure | Before | After |
+|---------|--------|-------|
+| us_generate | 11311 | 10917 |
+| us_filter | 12288 | 2497 |
+| us_level | 93 | 16 |
+| Frame time min / max / mean | 21966 / 23734 / 23166.93 | 11721 / 13501 / 12912.72 |
+| us_worst | 23737 | 13502 |
+| misses | 3152 of 3152 | 4796 of 4796 |
+| CPU (Central Processing Unit) idle % | 0 | 0 |
+| g_level_frame100 (output check) | 0.571504951 | 0.571504951 |
+
+- Gain: 10254.20 us of mean frame time (44.26 %)
+- Cause: -O0 writes every variable back to memory after every line for the debugger; -O2 keeps values in registers and removes that extra work. The filter (my code plus the CMSIS-DSP source) dropped 79.68 % and level dropped 82.80 %. Generate only dropped 3.48 % because almost all of its time is inside sin() from the C math library, which was already optimized before it shipped.
+- Why it worked: -O0 is a debug setting that makes the code easy to step through but slow. -O2 tells the compiler to produce efficient code with the same results. g_level_frame100 didn't change at all, so the output is identical. Program size also dropped from 28,992 to 20,152 bytes of code.
