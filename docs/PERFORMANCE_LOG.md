@@ -63,7 +63,7 @@ us = microseconds. Frame time min / max / mean are over the first 1000 frames.
 
 ### Entry 1: Repeated work, filter coefficients designed once
 
-- Commit: ____
+- Commit: 14d7436
 - Suspect category: Repeated work
 - What I changed: moved design_lowpass() from Smoother_RunFrame() into Smoother_Init(), so the 128 filter coefficients are built once at start-up instead of every frame.
 - Optimization level: -O0
