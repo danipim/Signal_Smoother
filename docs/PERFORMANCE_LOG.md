@@ -1,65 +1,52 @@
-\# Signal Smoother performance log
+# Signal Smoother performance log
 
 
 
 One entry per change, added at the bottom in the order you make the changes.
 
-Before = the After numbers of the previous entry (for entry 1, the numbers in docs/BASELINE\_REPORT.md). After = this change.
+Before = the After numbers of the previous entry (for entry 1, the numbers in docs/BASELINE_REPORT.md). After = this change.
 
 us = microseconds. Frame time min / max / mean are over the first 1000 frames.
 
-\### Template
-\### Entry N: (suspect category), (what changed)
+### Template
+### Entry N: (suspect category), (what changed)
 
 
 
-\- Commit: \_\_\_\_
+- Commit: ____
 
-\- Suspect category: \_\_\_\_
+- Suspect category: ____
 
-\- What I changed: \_\_\_\_
+- What I changed: ____
 
-\- Optimization level: \_\_\_\_
+- Optimization level: ____
 
-\- Screenshot: docs/evidence/\_\_\_\_.png
+- Screenshot: docs/evidence/____.png
 
 
 
 | Measure | Before | After |
-
 |---------|--------|-------|
-
-| us\_generate | | |
-
-| us\_filter | | |
-
-| us\_level | | |
-
+| us_generate | | |
+| us_filter | | |
+| us_level | | |
 | Frame time min / max / mean | | |
-
-| us\_worst | | |
-
+| us_worst | | |
 | misses | | |
-
 | CPU (Central Processing Unit) idle % | | |
-
-| g\_level\_frame100 (output check) | | |
-
-
-
-\- Gain: \_\_\_\_ us of mean frame time
-
-\- Cause (which work no longer happens, or happens faster, and where in the code): \_\_\_\_
-
-\- Why it worked, in my own words: \_\_\_\_
+| g_level_frame100 (output check) | | |
 
 
 
-\## Categories with no code change
+- Gain: ____ us of mean frame time
+- Cause (which work no longer happens, or happens faster, and where in the code): ____
+- Why it worked, in my own words: ____
+
+## Categories with no code change
 
 
 
-\- Code added to measure or debug: \_\_\_\_
+- Own probes (code added to measure or debug): the per-frame printf in main.c is commented out, so it never runs, and the measurement code I added (g_level_frame100, the 1000-frame min/max/sum and the histogram) runs after the timer stops in Smoother_RunFrame(), so no probe adds time to the measured frame.
 
 ### Entry 1: Repeated work, filter coefficients designed once
 
@@ -175,3 +162,26 @@ us = microseconds. Frame time min / max / mean are over the first 1000 frames.
 - Gain: 10262.39 us of mean frame time (79.48 %)
 - Cause: at 8000 samples per second, a 300 Hz tone repeats exactly every 80 samples (3 full cycles), so the 512 sin() calls per frame were recalculating the same 80 values over and over. Now sin() runs 80 times at start-up and never during a frame. us_generate dropped 98.75 %; filter and level didn't change.
 - Why it worked: the tone only has 80 different values, so I calculate them once and look them up. Looking up a number in a table is much faster than calculating sin(). g_level_frame100 matches the previous step exactly, so the output didn't change. This is the change that got every frame under the 10,000 us deadline: misses went from every frame to 0.
+
+### Entry 6: Idle time, osDelayUntil instead of busy-waiting
+
+- Commit: ____
+- Suspect category: Idle time
+- What I changed: in main.c, smoother_thread() now keeps an absolute wake time (next_wake += SM_PERIOD_MS) and calls osDelayUntil(next_wake) instead of spinning in a while loop on osKernelGetTickCount(). Kernel tick confirmed at 1000 Hz (1 tick = 1 ms) in RTX_Config.h.
+- Optimization level: -O2
+- Screenshot: docs/evidence/06-delay-until-O2.png
+
+| Measure | Before | After |
+|---------|--------|-------|
+| us_generate | 137 | 137 |
+| us_filter | 2497 | 2497 |
+| us_level | 15 | 16 |
+| Frame time min / max / mean | 2650 / 2651 / 2650.33 | 2651 / 2651 / 2651.00 |
+| us_worst | 2651 | 2651 |
+| misses | 0 of 7757 | 0 of 6423 |
+| CPU (Central Processing Unit) idle % | 0 (busy-wait) | 73.49 |
+| g_level_frame100 (output check) | 0.571504951 | 0.571504951 |
+
+- Gain: frame time unchanged (this change is about the time between frames); CPU idle 0 % -> 73.49 %
+- Cause: the while loop kept the CPU busy checking the clock until 10 ms had passed. osDelayUntil() puts the thread to sleep until the next 10 ms tick, and RTX5 (Keil's real-time operating system kernel, version 5) runs its idle thread in the meantime.
+- Why it worked: the frame only needs 2,651 us of the 10,000 us period. Before, the CPU wasted the other 7,349 us spinning in a loop; now it actually rests for that time, which leaves room for other threads. An absolute wake time keeps the period at exactly 10 ms no matter how long the frame takes: 6423 frames in about 64 seconds is 100 frames per second.

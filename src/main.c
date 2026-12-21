@@ -37,8 +37,9 @@ static void display_level(float level)
 static void smoother_thread(void *arg)
 {
     (void)arg;
+		uint32_t next_wake = osKernelGetTickCount();/*NEW: kernel tick when the first frame starts (1 tick = 1 ms)*/
     for (;;) {
-        uint32_t start = osKernelGetTickCount();
+        next_wake += SM_PERIOD_MS;/*NEW: absolute tick when the next frame must start (10 ticks later)*/
 
         Smoother_RunFrame();
 
@@ -55,9 +56,7 @@ static void smoother_thread(void *arg)
         display_level(g_sm.level);
 
         /* Pace the loop to one frame every SM_PERIOD_MS. */
-        while ((osKernelGetTickCount() - start) < SM_PERIOD_MS) {
-            /* wait */
-        }
+        osDelayUntil(next_wake);/*CHANGED: sleep until next_wake instead of busy-waiting; RTX5 runs its idle thread meanwhile*/
     }
 }
 
