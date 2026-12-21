@@ -165,7 +165,7 @@ us = microseconds. Frame time min / max / mean are over the first 1000 frames.
 
 ### Entry 6: Idle time, osDelayUntil instead of busy-waiting
 
-- Commit: ____
+- Commit: 3c9d78f
 - Suspect category: Idle time
 - What I changed: in main.c, smoother_thread() now keeps an absolute wake time (next_wake += SM_PERIOD_MS) and calls osDelayUntil(next_wake) instead of spinning in a while loop on osKernelGetTickCount(). Kernel tick confirmed at 1000 Hz (1 tick = 1 ms) in RTX_Config.h.
 - Optimization level: -O2
