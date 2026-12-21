@@ -82,4 +82,27 @@ us = microseconds. Frame time min / max / mean are over the first 1000 frames.
 
 - Gain: 4617.87 us of mean frame time (4.71 %)
 - Cause: the filter stage no longer calls design_lowpass() every frame, which was running sin() and cos() 128 times each to rebuild coefficients that never change. The whole gain shows up in us_filter; generate and level didn't move.
-- Why it worked, in my own words: the coefficients only depend on the filter settings, which never change while the program runs. Computing them once at start-up gives the same numbers without paying for 256 math calls every 10 ms frame. g_level_frame100 matches the baseline exactly, so the output didn't change.
+- Why it worked: the coefficients only depend on the filter settings, which never change while the program runs. Computing them once at start-up gives the same numbers without paying for 256 math calls every 10 ms frame. g_level_frame100 matches the baseline exactly, so the output didn't change.
+
+### Entry 2: Number types and precision, double to float
+
+- Commit: ____
+- Suspect category: Number types and precision
+- What I changed: switched the per-frame buffers, filter sum, level sum and square root from double to float; the tone stays double because its time value keeps growing and float would lose precision.
+- Optimization level: -O0
+- Screenshot: docs/evidence/02-float-O0.png
+
+| Measure | Before | After |
+|---------|--------|-------|
+| us_generate | 12799 | 11156 |
+| us_filter | 80657 | 20053 |
+| us_level | 524 | 92 |
+| Frame time min / max / mean | 89743 / 94066 / 93459.58 | 29587 / 31374 / 30783.40 |
+| us_worst | 94077 | 31375 |
+| misses | 1446 of 1446 | 3061 of 3061 |
+| CPU (Central Processing Unit) idle % | 0 | 0 |
+| g_level_frame100 (output check) | 0.571505129 | 0.57150501 |
+
+- Gain: 62676.18 us of mean frame time (67.06 %)
+- Cause: the STM32F407's FPU (Floating-Point Unit) does float math in hardware but not double, so every double add, multiply and square root was running as a slow software routine. The filter's 65,536 multiply-adds per frame are now hardware float operations (us_filter -75.14 %), and the level's sum and sqrtf() too (us_level -82.44 %). Generate only dropped 12.84 % because the tone still uses double and sin().
+- Why it worked: the signal doesn't need 16 digits of precision, so float's 7 digits are enough, and float is what this chip's hardware is built to do quickly. 

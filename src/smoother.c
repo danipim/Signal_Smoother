@@ -20,10 +20,10 @@
 #define SM_HISTOGRAM_BIN_US 2500U/*width of one bin in microseconds; change it so g_histogram[63] stays 0*/
 
 /* Working buffers. */
-static double in_buf[SM_BLOCK];
-static double out_buf[SM_BLOCK];
-static double coeffs[SM_TAPS];
-static double history[SM_TAPS];     /* tail of the previous block        */
+static float in_buf[SM_BLOCK];/*CHANGED: double -> float*/
+static float out_buf[SM_BLOCK];/*CHANGED: double -> float*/
+static float coeffs[SM_TAPS];/*CHANGED: double -> float*/
+static float history[SM_TAPS];/*CHANGED: double -> float*/     /* tail of the previous block        */
 static uint32_t sample_index;       /* running sample position for the tone */
 
 volatile SmootherStats g_sm;
@@ -56,7 +56,7 @@ static void design_lowpass(void)
         }
         /* Hamming window */
         double w = 0.54 - 0.46 * cos(2.0 * PI * (double)k / (double)(SM_TAPS - 1));
-        coeffs[k] = h * w;
+        coeffs[k] = (float)(h * w);/*CHANGED: design in double, store as float*/
     }
 }
 
@@ -67,8 +67,8 @@ static void gen_signal(void)
     for (i = 0; i < SM_BLOCK; i++) {
         double t     = (double)(sample_index + i) / (double)SM_FS_HZ;
         double tone  = 0.8 * sin(2.0 * PI * SM_TONE_HZ * t);
-        double noise = ((double)rand() / (double)RAND_MAX - 0.5) * 0.5;
-        in_buf[i] = tone + noise;
+				float noise = ((float)rand() / (float)RAND_MAX - 0.5f) * 0.5f;/*CHANGED: same noise formula in float*/
+        in_buf[i] = (float)tone + noise;/*CHANGED: tone stays double (its time grows without limit), stored as float*/
     }
     sample_index += SM_BLOCK;
 }
@@ -79,10 +79,10 @@ static void fir_filter(void)
 {
     uint32_t n, k;
     for (n = 0; n < SM_BLOCK; n++) {
-        double acc = 0.0;
+        float acc = 0.0f;/*CHANGED: running sum in float*/
         for (k = 0; k < SM_TAPS; k++) {
             int32_t idx = (int32_t)n - (int32_t)k;
-            double x;
+            float x;/*CHANGED: double -> float*/
             if (idx >= 0) {
                 x = in_buf[idx];
             } else {
@@ -99,14 +99,14 @@ static void fir_filter(void)
 }
 
 /* Root-mean-square level of out_buf[]. */
-static double compute_level(void)
+static float compute_level(void)/*CHANGED: returns float*/
 {
-    double acc = 0.0;
+    float acc = 0.0f;/*CHANGED: sum of squares in float*/
     uint32_t i;
     for (i = 0; i < SM_BLOCK; i++) {
         acc += out_buf[i] * out_buf[i];
     }
-    return sqrt(acc / (double)SM_BLOCK);
+    return sqrtf(acc / (float)SM_BLOCK);/*CHANGED: float square root*/
 }
 
 /* ------------------------------------------------------------------ */
