@@ -109,7 +109,7 @@ us = microseconds. Frame time min / max / mean are over the first 1000 frames.
 
 ### Entry 3: Algorithms and libraries, CMSIS-DSP filter
 
-- Commit: ____
+- Commit: 99bc7a4
 - Suspect category: Algorithms and libraries
 - What I changed: replaced the  filter loop in fir_filter() with the CMSIS-DSP routine arm_fir_f32(), set up once in Smoother_Init() with arm_fir_init_f32(). The library keeps the previous samples itself, so the history buffer is gone, and the coefficients are stored in reverse order as the library requires.
 - Optimization level: -O0 (library built from source, so also -O0)
