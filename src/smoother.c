@@ -10,10 +10,12 @@
 #include "smoother.h"
 #include "micros.h"
 #include "stm32f4xx.h"
+#include "arm_math.h"/*NEW: CMSIS-DSP library*/
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
+#undef PI/*NEW: arm_math.h also defines PI as a float; remove it so this file keeps its own double-precision PI*/
 #define PI 3.14159265358979323846
 #define SM_WINDOW_FRAMES 1000U/*number of frames counted in the min/max/mean/histogram window*/
 #define SM_HISTOGRAM_BINS 64U/*number of histogram bins (the last bin also catches every longer frame)*/
@@ -23,7 +25,8 @@
 static float in_buf[SM_BLOCK];/*CHANGED: double -> float*/
 static float out_buf[SM_BLOCK];/*CHANGED: double -> float*/
 static float coeffs[SM_TAPS];/*CHANGED: double -> float*/
-static float history[SM_TAPS];/*CHANGED: double -> float*/     /* tail of the previous block        */
+static arm_fir_instance_f32 fir_instance;/*NEW: library object that holds the filter's settings*/
+static float fir_state[SM_TAPS + SM_BLOCK - 1U];/*NEW: library workspace: previous samples plus the current block*/
 static uint32_t sample_index;       /* running sample position for the tone */
 
 volatile SmootherStats g_sm;
@@ -56,7 +59,7 @@ static void design_lowpass(void)
         }
         /* Hamming window */
         double w = 0.54 - 0.46 * cos(2.0 * PI * (double)k / (double)(SM_TAPS - 1));
-        coeffs[k] = (float)(h * w);/*CHANGED: design in double, store as float*/
+        coeffs[SM_TAPS - 1U - k] = (float)(h * w);/*CHANGED: stored in reverse order, as arm_fir_f32() requires*/
     }
 }
 
@@ -77,25 +80,7 @@ static void gen_signal(void)
  * frames so the filter output is continuous. */
 static void fir_filter(void)
 {
-    uint32_t n, k;
-    for (n = 0; n < SM_BLOCK; n++) {
-        float acc = 0.0f;/*CHANGED: running sum in float*/
-        for (k = 0; k < SM_TAPS; k++) {
-            int32_t idx = (int32_t)n - (int32_t)k;
-            float x;/*CHANGED: double -> float*/
-            if (idx >= 0) {
-                x = in_buf[idx];
-            } else {
-                x = history[SM_TAPS + idx];   /* reach into previous block */
-            }
-            acc += coeffs[k] * x;
-        }
-        out_buf[n] = acc;
-    }
-    /* Save the last SM_TAPS samples as history for next frame. */
-    for (k = 0; k < SM_TAPS; k++) {
-        history[k] = in_buf[SM_BLOCK - SM_TAPS + k];
-    }
+    arm_fir_f32(&fir_instance, in_buf, out_buf, SM_BLOCK);/*CHANGED: library filter; it keeps the previous samples in fir_state itself*/
 }
 
 /* Root-mean-square level of out_buf[]. */
@@ -115,10 +100,11 @@ static float compute_level(void)/*CHANGED: returns float*/
 void Smoother_Init(void)
 {
     memset((void *)&g_sm, 0, sizeof(g_sm));
-    memset(history, 0, sizeof(history));
+    memset(fir_state, 0, sizeof(fir_state));/*CHANGED: library workspace starts at zero*/
     sample_index = 0;
     srand(1);
 	  design_lowpass();/*CHANGED: FIR coeffs. built once here, not every frame*/
+	  arm_fir_init_f32(&fir_instance, (uint16_t)SM_TAPS, coeffs, fir_state, (uint32_t)SM_BLOCK);/*NEW: set up the library filter: 128 taps, these coefficients, this workspace, 512 samples per call*/
     g_deadline_us = SM_PERIOD_MS * 1000U;   /* 10 ms -> 10000 us */
 	  g_window_frames = 0U;/*window is empty*/
     g_window_us_min = 0xFFFFFFFFU;/*start at the largest value so the first frame becomes the minimum*/

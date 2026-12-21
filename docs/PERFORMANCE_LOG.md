@@ -106,3 +106,26 @@ us = microseconds. Frame time min / max / mean are over the first 1000 frames.
 - Gain: 62676.18 us of mean frame time (67.06 %)
 - Cause: the STM32F407's FPU (Floating-Point Unit) does float math in hardware but not double, so every double add, multiply and square root was running as a slow software routine. The filter's 65,536 multiply-adds per frame are now hardware float operations (us_filter -75.14 %), and the level's sum and sqrtf() too (us_level -82.44 %). Generate only dropped 12.84 % because the tone still uses double and sin().
 - Why it worked: the signal doesn't need 16 digits of precision, so float's 7 digits are enough, and float is what this chip's hardware is built to do quickly. 
+
+### Entry 3: Algorithms and libraries, CMSIS-DSP filter
+
+- Commit: ____
+- Suspect category: Algorithms and libraries
+- What I changed: replaced the  filter loop in fir_filter() with the CMSIS-DSP routine arm_fir_f32(), set up once in Smoother_Init() with arm_fir_init_f32(). The library keeps the previous samples itself, so the history buffer is gone, and the coefficients are stored in reverse order as the library requires.
+- Optimization level: -O0 (library built from source, so also -O0)
+- Screenshot: docs/evidence/03-cmsis-fir-O0.png
+
+| Measure | Before | After |
+|---------|--------|-------|
+| us_generate | 11156 | 11311 |
+| us_filter | 20053 | 12288 |
+| us_level | 92 | 93 |
+| Frame time min / max / mean | 29587 / 31374 / 30783.40 | 21966 / 23734 / 23166.93 |
+| us_worst | 31375 | 23737 |
+| misses | 3061 of 3061 | 3152 of 3152 |
+| CPU (Central Processing Unit) idle % | 0 | 0 |
+| g_level_frame100 (output check) | 0.57150501 | 0.571504951 |
+
+- Gain: 7616.48 us of mean frame time (24.74 %)
+- Cause: the filter stage now uses Arm's tuned library routine instead of filter loop. us_filter dropped 38.72 %; generate and level didn't change.
+- Why it worked: the library's filter is written for Cortex-M chips. It works on several samples per pass and doesn't check an if statement inside the loop like my version did, so it does the same math with less overhead. The output only changed in the 7th decimal place, because the library adds the products in a different order and float rounding depends on the order.
