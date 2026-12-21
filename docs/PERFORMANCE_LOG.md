@@ -86,7 +86,7 @@ us = microseconds. Frame time min / max / mean are over the first 1000 frames.
 
 ### Entry 2: Number types and precision, double to float
 
-- Commit: ____
+- Commit: ff3b032
 - Suspect category: Number types and precision
 - What I changed: switched the per-frame buffers, filter sum, level sum and square root from double to float; the tone stays double because its time value keeps growing and float would lose precision.
 - Optimization level: -O0
